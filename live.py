@@ -1,0 +1,35 @@
+import os, sys
+from playwright.sync_api import sync_playwright
+import urllib.request, json
+BASE = (sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:4101/')
+RES=[]
+def check(c,l): RES.append(('PASS ' if c else 'FAIL ')+l)
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path=os.environ.get('CHROME_PATH') or None, args=['--no-sandbox'])
+    pg=b.new_page(viewport={'width':1280,'height':860}); errs=[]; pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.goto(BASE + '#home'); pg.wait_for_timeout(1500)
+    pg.click('.hero-copy [data-act="tour"]') ; pg.keyboard.press('Escape')
+    pg.evaluate("EG.openSample('harbor')"); pg.evaluate("location.hash='calc-hiring'"); pg.wait_for_timeout(900)
+    pg.click('#ai-fab'); pg.wait_for_timeout(400)
+    check('Live AI' in pg.inner_text('#ai-mode'), 'live mode label: ' + pg.inner_text('#ai-mode'))
+    pg.fill('#ai-input', 'Could I afford this hire if sales only go up by $3,000 a month?'); pg.keyboard.press('Enter')
+    pg.wait_for_selector('#ai-msgs .msg.bot .proposal', timeout=10000)
+    t=pg.locator('#ai-msgs .msg.bot').last.inner_text()
+    check('$793 short' in t and 'Live AI consultant' in t, 'live answer rendered with mode tag')
+    check('Hire what-if' in pg.locator('#ai-msgs .msg.bot').last.locator('details.used').text_content(), 'live answer shows numbers used')
+    pg.click('#ai-msgs .proposal [data-act="chat-accept"]'); pg.wait_for_timeout(300)
+    check('Added to My Plan' in pg.locator('#ai-msgs .proposal').last.inner_text(), 'live proposal added only after the owner confirms')
+    pg.fill('#ai-input', 'Can I afford another employee?'); pg.keyboard.press('Enter')
+    pg.wait_for_timeout(2500)
+    last=pg.locator('#ai-msgs .msg.bot').last
+    check(last.locator('.msg-chart .hb').count()==3 and 'site’s calculators' in last.inner_text(), 'live answer to a suggested question carries a chart from the site’s calculators')
+    log=json.loads(urllib.request.urlopen('http://127.0.0.1:4200/log').read())
+    check(log[-1]['key']=='test-key-123' and log[-1]['systemHasContext'], 'server sends the key and shared context upstream (key never in the browser)')
+    check('test-key-123' not in pg.content(), 'API key never reaches the page')
+    urllib.request.urlopen('http://127.0.0.1:4200/fail-next').read()
+    pg.fill('#ai-input', 'Explain this result'); pg.keyboard.press('Enter'); pg.wait_for_timeout(1800)
+    t2=pg.locator('#ai-msgs .msg.bot').last.inner_text()
+    check('didn’t respond' in t2 and 'Guide-search mode' in t2, 'upstream failure falls back to guide-search with a clear note')
+    check(not errs, 'no page errors '+'; '.join(errs))
+    b.close()
+for r in RES: print(r)

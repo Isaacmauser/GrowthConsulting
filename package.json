@@ -1,0 +1,16 @@
+{
+  "name": "expansion-guide",
+  "version": "2.0.0",
+  "description": "Luxury growth platform for small-business owners: Growth Assessment, dashboard with readiness and five-stage roadmap, Growth Simulator, 25 calculators, growth hub, tools directory, Academy, 90-day roadmap, saved plan and an AI consultant.",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node scripts/selftest.js",
+    "build:single": "node scripts/build-single.js",
+    "test:e2e": "python3 tests/e2e.py http://localhost:3000/"
+  }
+}
